@@ -78,6 +78,9 @@ pageStart('カート');
     <p>クーポン（<?= h($coupon) ?>）値引き <b>−<?= yen($amounts['discount']) ?></b></p>
     <?php endif; ?>
     <p>送料 <b><?= yen($amounts['shipping']) ?></b></p>
+    <?php if ($amounts['cold_fee'] > 0): ?>
+    <p>クール便料金（冷蔵商品を含むため） <b><?= yen($amounts['cold_fee']) ?></b></p>
+    <?php endif; ?>
     <?php if ($amounts['shipping'] > 0): // 送料無料は値引き後の商品合計が src/pricing.php の shippingFee() と同じ 5,000円以上 ?>
     <p class="notice">あと<?= yen(5000 - ($amounts['subtotal'] - $amounts['discount'])) ?>で送料無料</p>
     <?php endif; ?>

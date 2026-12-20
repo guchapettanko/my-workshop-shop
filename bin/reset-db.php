@@ -30,6 +30,13 @@ if (
         );
         echo "orders テーブルに discount・coupon_code 列を追加しました。\n";
     }
+    $hasColdFee = query(
+        "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'cold_fee'",
+    )->fetchColumn();
+    if (!$hasColdFee) {
+        $pdo->exec('ALTER TABLE orders ADD COLUMN cold_fee INT UNSIGNED NOT NULL DEFAULT 0 AFTER gift_fee');
+        echo "orders テーブルに cold_fee 列を追加しました。\n";
+    }
     // 商品登録マニュアルでは地酒の税区分は「お酒」。誤って登録された商品を直す。
     // 過去の注文は実際に請求した金額のまま残す。
     $fixedSake = query(

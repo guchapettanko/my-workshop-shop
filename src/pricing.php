@@ -17,6 +17,17 @@ function giftWrapFee(bool $giftWrap): int
     return $giftWrap ? unitPrice(300, '雑貨') : 0;
 }
 
+// クール便は冷蔵の商品が1点でもあれば1注文に1回。通常の送料が無料でもかかる。税率10%（税抜300円）。
+function chilledFee(array $rows): int
+{
+    foreach ($rows as $row) {
+        if ((int) $row['chilled'] === 1) {
+            return unitPrice(300, '雑貨');
+        }
+    }
+    return 0;
+}
+
 const COUPON_SANUKI10 = 'SANUKI10';
 
 function normalizeCoupon(string $code): string
@@ -43,7 +54,7 @@ function couponDiscount(array $rows, string $coupon): int
     return intdiv($eligible, 10);
 }
 
-// カート・注文手続き・注文確定で共通の金額計算。送料無料の判定は値引き後の税込商品合計で行う。
+// カート・注文手続き・注文確定で共通の金額計算。送料無料の判定は値引き後の税込商品合計で行い、包装料・クール便料金は含めない。
 function orderAmounts(array $rows, string $coupon, bool $giftWrap): array
 {
     $subtotal = 0;
@@ -53,11 +64,13 @@ function orderAmounts(array $rows, string $coupon, bool $giftWrap): array
     $discount = couponDiscount($rows, $coupon);
     $shipping = shippingFee($subtotal - $discount);
     $giftFee = giftWrapFee($giftWrap);
+    $coldFee = chilledFee($rows);
     return [
         'subtotal' => $subtotal,
         'discount' => $discount,
         'shipping' => $shipping,
         'gift_fee' => $giftFee,
-        'total' => $subtotal - $discount + $shipping + $giftFee,
+        'cold_fee' => $coldFee,
+        'total' => $subtotal - $discount + $shipping + $giftFee + $coldFee,
     ];
 }

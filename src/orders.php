@@ -64,11 +64,12 @@ function createOrder(
         $amounts = orderAmounts($rows, $coupon, $giftWrap);
         $discount = $amounts['discount'];
         $giftFee = $amounts['gift_fee'];
+        $coldFee = $amounts['cold_fee'];
         $total = $amounts['total'];
         $couponCode = normalizeCoupon($coupon) ?: null;
         $reference = dummyPayment($key, $total);
         query(
-            'INSERT INTO orders (member_id,checkout_key,payment_reference,ordered_at,address,delivery_date,note,subtotal,shipping,gift_fee,discount,coupon_code) VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?)',
+            'INSERT INTO orders (member_id,checkout_key,payment_reference,ordered_at,address,delivery_date,note,subtotal,shipping,gift_fee,cold_fee,discount,coupon_code) VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?,?)',
             [
                 $member,
                 $key,
@@ -79,6 +80,7 @@ function createOrder(
                 $amounts['subtotal'],
                 $amounts['shipping'],
                 $giftFee,
+                $coldFee,
                 $discount,
                 $couponCode,
             ],
@@ -98,6 +100,7 @@ function createOrder(
         $mail =
             "ご注文ありがとうございます。\n注文番号 $id\n" .
             ($giftFee > 0 ? "のし付きギフト包装 $giftFee 円\n" : '') .
+            ($coldFee > 0 ? "クール便料金 $coldFee 円\n" : '') .
             ($discount > 0 ? "クーポン $couponCode 値引き -$discount 円\n" : '') .
             "お支払い合計 $total 円\n決済方法：研修用ダミー決済\n";
         if (file_put_contents($receipt, $mail, LOCK_EX) !== strlen($mail)) {
