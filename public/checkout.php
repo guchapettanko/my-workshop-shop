@@ -89,6 +89,9 @@ pageStart('注文手続き');
         <p>クーポン（<?= h($coupon) ?>）値引き <b>−<?= yen($plain['discount']) ?></b></p>
         <?php endif; ?>
         <p>送料 <b><?= yen($plain['shipping']) ?></b></p>
+        <?php if ($plain['cold_fee'] > 0): ?>
+        <p>クール便料金（冷蔵商品を含むため） <b><?= yen($plain['cold_fee']) ?></b></p>
+        <?php endif; ?>
         <p>のし付きギフト包装（選んだ場合） <b><?= yen(giftWrapFee(true)) ?></b></p>
         <p>お支払い合計（包装なし） <strong><?= yen($plain['total']) ?></strong></p>
         <p>お支払い合計（包装あり） <strong><?= yen($wrapped['total']) ?></strong></p>
