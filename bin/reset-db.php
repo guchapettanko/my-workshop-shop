@@ -13,6 +13,22 @@ if (
     )->fetchColumn() &&
     query('SELECT COUNT(*) FROM members WHERE is_staff = 1')->fetchColumn()
 ) {
+    // 既存の注文データを残したまま、後から増えた列を追加する。
+    $hasGiftFee = query(
+        "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'gift_fee'",
+    )->fetchColumn();
+    if (!$hasGiftFee) {
+        $pdo->exec('ALTER TABLE orders ADD COLUMN gift_fee INT UNSIGNED NOT NULL DEFAULT 0 AFTER shipping');
+        echo "orders テーブルに gift_fee 列を追加しました。\n";
+    }
+    // 商品登録マニュアルでは地酒の税区分は「お酒」。誤って登録された商品を直す。
+    // 過去の注文は実際に請求した金額のまま残す。
+    $fixedSake = query(
+        "UPDATE products SET tax_class = 'お酒', revision = revision + 1 WHERE category = '地酒' AND tax_class <> 'お酒'",
+    )->rowCount();
+    if ($fixedSake > 0) {
+        echo "地酒 {$fixedSake} 点の税区分を「お酒」に直しました。\n";
+    }
     exit("初期データを確認しました。\n");
 }
 $passfile = storageDir() . '/staff-password';

@@ -10,3 +10,9 @@ function shippingFee(int $subtotal): int
 {
     return $subtotal >= 5000 ? 0 : 880;
 }
+
+// のし付きギフト包装は商品数にかかわらず1注文に1回。中身が食品でも税率10%（税抜300円）。
+function giftWrapFee(bool $giftWrap): int
+{
+    return $giftWrap ? unitPrice(300, '雑貨') : 0;
+}
