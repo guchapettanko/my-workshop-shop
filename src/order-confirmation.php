@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 function orderConfirmation(int $viewerId, array $order): ?array
 {
-    if ($viewerId < 1) {
+    // 注文の明細を見られるのは、その注文をした会員だけ。
+    if ($viewerId < 1 || (int) ($order['member_id'] ?? 0) !== $viewerId) {
         return null;
     }
 
     return [
         'order' => $order,
-        'total' => $order['subtotal'] + $order['shipping'] + ($order['gift_fee'] ?? 0),
+        'total' => $order['subtotal'] + $order['shipping'] + ($order['gift_fee'] ?? 0) - ($order['discount'] ?? 0),
         'delivery_note' => $order['note'],
     ];
 }

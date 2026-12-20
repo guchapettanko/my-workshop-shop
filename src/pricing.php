@@ -16,3 +16,48 @@ function giftWrapFee(bool $giftWrap): int
 {
     return $giftWrap ? unitPrice(300, '雑貨') : 0;
 }
+
+const COUPON_SANUKI10 = 'SANUKI10';
+
+function normalizeCoupon(string $code): string
+{
+    return strtoupper(trim($code));
+}
+
+// SANUKI10：お酒を除いた商品の税込合計の10%を値引き（1円未満切り捨て）。送料・包装料は値引きしない。
+function couponDiscount(array $rows, string $coupon): int
+{
+    $coupon = normalizeCoupon($coupon);
+    if ($coupon === '') {
+        return 0;
+    }
+    if ($coupon !== COUPON_SANUKI10) {
+        throw new DomainException('クーポンコードが正しくありません。');
+    }
+    $eligible = 0;
+    foreach ($rows as $row) {
+        if ($row['tax_class'] !== 'お酒') {
+            $eligible += $row['unit'] * $row['quantity'];
+        }
+    }
+    return intdiv($eligible, 10);
+}
+
+// カート・注文手続き・注文確定で共通の金額計算。送料無料の判定は値引き後の税込商品合計で行う。
+function orderAmounts(array $rows, string $coupon, bool $giftWrap): array
+{
+    $subtotal = 0;
+    foreach ($rows as $row) {
+        $subtotal += $row['unit'] * $row['quantity'];
+    }
+    $discount = couponDiscount($rows, $coupon);
+    $shipping = shippingFee($subtotal - $discount);
+    $giftFee = giftWrapFee($giftWrap);
+    return [
+        'subtotal' => $subtotal,
+        'discount' => $discount,
+        'shipping' => $shipping,
+        'gift_fee' => $giftFee,
+        'total' => $subtotal - $discount + $shipping + $giftFee,
+    ];
+}

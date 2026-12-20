@@ -38,6 +38,7 @@ function createOrder(
     string $date,
     string $note,
     bool $giftWrap = false,
+    string $coupon = '',
 ): int {
     $pdo = db();
     $pdo->beginTransaction();
@@ -47,7 +48,6 @@ function createOrder(
         if (!$rows || count($rows) !== count($cart) || !hash_equals($quote, cartSignature($rows))) {
             throw new DomainException('カートの内容または価格が変わりました。金額を確認してください。');
         }
-        $subtotal = 0;
         foreach ($rows as $row) {
             if ($row['quantity'] > MAX_QUANTITY_PER_PRODUCT) {
                 throw new DomainException(
@@ -60,15 +60,28 @@ function createOrder(
                     $row['name'] . 'の在庫が足りません。カートで数量を変更してください。',
                 );
             }
-            $subtotal += $row['unit'] * $row['quantity'];
         }
-        $shipping = shippingFee($subtotal);
-        $giftFee = giftWrapFee($giftWrap);
-        $total = $subtotal + $shipping + $giftFee;
+        $amounts = orderAmounts($rows, $coupon, $giftWrap);
+        $discount = $amounts['discount'];
+        $giftFee = $amounts['gift_fee'];
+        $total = $amounts['total'];
+        $couponCode = normalizeCoupon($coupon) ?: null;
         $reference = dummyPayment($key, $total);
         query(
-            'INSERT INTO orders (member_id,checkout_key,payment_reference,ordered_at,address,delivery_date,note,subtotal,shipping,gift_fee) VALUES (?,?,?,NOW(),?,?,?,?,?,?)',
-            [$member, $key, $reference, $address, $date ?: null, $note, $subtotal, $shipping, $giftFee],
+            'INSERT INTO orders (member_id,checkout_key,payment_reference,ordered_at,address,delivery_date,note,subtotal,shipping,gift_fee,discount,coupon_code) VALUES (?,?,?,NOW(),?,?,?,?,?,?,?,?)',
+            [
+                $member,
+                $key,
+                $reference,
+                $address,
+                $date ?: null,
+                $note,
+                $amounts['subtotal'],
+                $amounts['shipping'],
+                $giftFee,
+                $discount,
+                $couponCode,
+            ],
         );
         $id = (int) $pdo->lastInsertId();
         foreach ($rows as $row) {
@@ -85,6 +98,7 @@ function createOrder(
         $mail =
             "ご注文ありがとうございます。\n注文番号 $id\n" .
             ($giftFee > 0 ? "のし付きギフト包装 $giftFee 円\n" : '') .
+            ($discount > 0 ? "クーポン $couponCode 値引き -$discount 円\n" : '') .
             "お支払い合計 $total 円\n決済方法：研修用ダミー決済\n";
         if (file_put_contents($receipt, $mail, LOCK_EX) !== strlen($mail)) {
             throw new RuntimeException('注文控えを保存できません。');
