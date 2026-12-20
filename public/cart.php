@@ -4,12 +4,25 @@ require __DIR__ . '/../src/web.php';
 require __DIR__ . '/../src/orders.php';
 $_SESSION['cart'] ??= [];
 $error = '';
+$coupon = $_SESSION['coupon'] ?? '';
+$couponInput = $coupon;
 if (isPost()) {
     $id = integer(input($_POST, 'id')) ?? 0;
     $item = product($id);
     $action = input($_POST, 'action');
     $quantity = integer(input($_POST, 'quantity'), 0);
-    if ($action === 'remove') {
+    if ($action === 'coupon') {
+        // クーポンは1注文に1枚。適用し直すと前のコードと置き換わる。
+        $couponInput = input($_POST, 'coupon');
+        try {
+            couponDiscount([], $couponInput);
+            $_SESSION['coupon'] = normalizeCoupon($couponInput);
+        } catch (DomainException $e) {
+            $error = $e->getMessage();
+        }
+    } elseif ($action === 'coupon_clear') {
+        unset($_SESSION['coupon']);
+    } elseif ($action === 'remove') {
         unset($_SESSION['cart'][$id]);
     } elseif (
         !$item ||
@@ -41,9 +54,8 @@ pageStart('カート');
 <?php endif; ?>
 <?php if (!$rows): ?><p>カートは空です。</p>
 <a href="/">商品を探す</a>
-<?php else: $subtotal = 0; foreach ($rows as $row):
-    $unit = intdiv((int)$row['base_price'] * ($row['tax_class'] === '食品' ? 108 : 110), 100);
-    $subtotal += $unit * $row['quantity']; ?>
+<?php else: $amounts = orderAmounts($rows, $coupon, false); foreach ($rows as $row):
+    $unit = $row['unit']; ?>
 <article class="cartrow">
     <div class="photo thumb <?= h($row['photo']) ?>"></div>
     <div>
@@ -59,14 +71,26 @@ pageStart('カート');
         <button name="action" value="remove" class="link" formnovalidate>削除</button>
     </form>
 </article>
-<?php endforeach; $shipping = shippingFee($subtotal); ?>
+<?php endforeach; ?>
 <section class="summary">
-    <p>商品合計 <b><?= yen($subtotal) ?></b></p>
-    <p>送料 <b><?= yen($shipping) ?></b></p>
-    <?php if ($shipping > 0): // 送料無料になる金額は src/pricing.php の shippingFee() と同じ 5,000円 ?>
-    <p class="notice">あと<?= yen(5000 - $subtotal) ?>で送料無料</p>
+    <p>商品合計 <b><?= yen($amounts['subtotal']) ?></b></p>
+    <?php if ($coupon !== ''): ?>
+    <p>クーポン（<?= h($coupon) ?>）値引き <b>−<?= yen($amounts['discount']) ?></b></p>
     <?php endif; ?>
-    <p>お支払い合計 <strong><?= yen($subtotal + $shipping) ?></strong></p>
+    <p>送料 <b><?= yen($amounts['shipping']) ?></b></p>
+    <?php if ($amounts['shipping'] > 0): // 送料無料は値引き後の商品合計が src/pricing.php の shippingFee() と同じ 5,000円以上 ?>
+    <p class="notice">あと<?= yen(5000 - ($amounts['subtotal'] - $amounts['discount'])) ?>で送料無料</p>
+    <?php endif; ?>
+    <p>お支払い合計 <strong><?= yen($amounts['total']) ?></strong></p>
+    <form class="inline" method="post"><?= csrfField() ?>
+        <label>クーポンコード
+            <input name="coupon" maxlength="16" value="<?= h($couponInput) ?>">
+        </label>
+        <button name="action" value="coupon" class="secondary">適用</button>
+        <?php if ($coupon !== ''): ?>
+        <button name="action" value="coupon_clear" class="link" formnovalidate>取り消し</button>
+        <?php endif; ?>
+    </form>
     <a class="button" href="/checkout.php">注文手続きへ</a>
 </section>
 <?php endif; pageEnd(); ?>
